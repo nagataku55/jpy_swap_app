@@ -1,6 +1,6 @@
-// Static assets: cache-first. data.json and index.html: network-first, cache fallback when offline.
+// Static assets: cache-first. index.html: network-first, cache fallback when offline. Data comes from the private repo (cross-origin, not cached here).
 const CACHE = "jpyswap-v13";
-const ASSETS = ["./", "index.html", "data.json", "manifest.webmanifest",
+const ASSETS = ["./", "index.html", "manifest.webmanifest",
   "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {
@@ -13,13 +13,12 @@ self.addEventListener("activate", e => {
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
-  const fresh = e.request.mode === "navigate" || url.pathname.endsWith("/data.json") || url.pathname.endsWith("/index.html");
+  const fresh = e.request.mode === "navigate" || url.pathname.endsWith("/index.html");
   if (fresh) {
     e.respondWith(fetch(e.request, { cache: "no-store" }).then(r => {
-      if (r.ok) { const copy = r.clone(); const key = url.pathname.endsWith("/data.json") ? "data.json" : "index.html";
-        caches.open(CACHE).then(c => c.put(key, copy)); }
+      if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put("index.html", copy)); }
       return r;
-    }).catch(() => caches.match(url.pathname.endsWith("/data.json") ? "data.json" : "index.html")));
+    }).catch(() => caches.match("index.html")));
   } else {
     e.respondWith(caches.match(e.request).then(c => c || fetch(e.request)));
   }
