@@ -1,0 +1,31 @@
+name: Compute forward rates
+# Recomputes data.json "forwards" with the QuantLib code in nagataku55/jpy-swap-bdh whenever data.json changes on main.
+on:
+  push:
+    branches: [main]
+    paths: [data.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compute:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: nagataku55/jpy-swap-bdh
+          path: _bdh
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install QuantLib
+      - run: python tools/compute_forwards.py _bdh data.json
+      - name: Commit if changed
+        run: |
+          if git diff --quiet data.json; then echo "no change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git commit -m "Update forward rates [skip ci]"
+          git push
