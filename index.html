@@ -189,8 +189,18 @@ nav button{font-size:13px;padding:0 2px}
 </div>
 </section>
 <div id="stat"></div>
+<div class="card" id="setup" hidden>
+<div class="k">Data access</div>
+<p class="note">Rate data is kept in a private repository. Paste a read-only GitHub token for it (fine-grained, repository jpy_swap_data, Contents: Read-only). It is stored on this device only.</p>
+<input id="tokIn" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="GitHub token">
+<button id="tokSave">Save token</button>
+<div id="tokMsg" class="note"></div>
+</div>
 
-<details id="ed"><summary>Override data</summary>
+<details id="ed"><summary>Settings &amp; override data</summary>
+<label for="tokIn2">Data access token (stored on this device only)</label>
+<input id="tokIn2" type="password" autocomplete="off" placeholder="Paste a new token to replace">
+<button id="tokSave2">Save token</button><button id="tokDel" class="g">Remove token</button>
 <div class="row"><div><label for="inToday">today</label><input id="inToday" placeholder="2026/12/17"></div>
 <div><label for="inClose">close_date</label><input id="inClose" placeholder="2026/12/16"></div></div>
 <label for="inData">Paste the Tenor–close columns from Excel (Tenor, realtime, diff, close or Tenor, realtime, close). Applies to this device only.</label>
@@ -360,18 +370,29 @@ function showTab(t){if(!["forward","carry","appendix"].includes(t))t="market";fo
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 new ResizeObserver(draw).observe($("chart"));new ResizeObserver(renderFwd).observe($("fchart"));
 function fillForm(){const s=cur();$("inToday").value=s.today||"";$("inClose").value=s.close||"";$("inData").value=s.csv}
+// Data lives in a private repository. It is read with a read-only GitHub token saved on this device only.
+const DATA_URL="https://api.github.com/repos/nagataku55/jpy_swap_data/contents/data.json",TOKK="jpyswap.token",PUBK="jpyswap.pub";
+const getTok=()=>{try{return localStorage.getItem(TOKK)||""}catch(e){return""}};
+try{pub=JSON.parse(localStorage.getItem(PUBK))||null}catch(e){}
 async function load(){
+  const tok=getTok();$("setup").hidden=!!tok;
+  if(!tok){$("stat").textContent="Enter your data access token to load data.";$("ed").open=false;fillForm();render();return}
   $("stat").textContent="Loading…";
   try{
-    const r=await fetch("data.json",{cache:"no-store"});
+    const r=await fetch(DATA_URL,{cache:"no-store",headers:{Authorization:"Bearer "+tok,Accept:"application/vnd.github.raw+json","X-GitHub-Api-Version":"2022-11-28"}});
+    if(r.status===401||r.status===403||r.status===404){$("setup").hidden=false;$("tokMsg").textContent="The token was rejected ("+r.status+"). Check it or create a new one.";throw new Error(r.status)}
     if(!r.ok)throw new Error(r.status);
-    pub=await r.json();
-    $("stat").textContent="Published data as of "+(pub.today||"")+" · fetched "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+    pub=await r.json();try{localStorage.setItem(PUBK,JSON.stringify(pub))}catch(e){}
+    $("stat").textContent="Data as of "+(pub.today||"")+" · fetched "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
   }catch(e){
-    try{const c=await caches.match("data.json");if(c){pub=await c.json();$("stat").textContent="Offline: showing last fetched data"}else $("stat").textContent="Could not load data"}catch(_){$("stat").textContent="Could not load data"}
+    $("stat").textContent=pub?"Offline or unavailable: showing last fetched data ("+(pub.today||"")+")":"Could not load data";
   }
   fillForm();render();
 }
+function saveTok(v){try{v?localStorage.setItem(TOKK,v):(localStorage.removeItem(TOKK),localStorage.removeItem(PUBK))}catch(e){}if(!v)pub=null}
+$("tokSave").addEventListener("click",()=>{const v=$("tokIn").value.trim();if(!v)return;saveTok(v);$("tokIn").value="";$("tokMsg").textContent="";load()});
+$("tokSave2").addEventListener("click",()=>{const v=$("tokIn2").value.trim();if(!v)return;saveTok(v);$("tokIn2").value="";$("msg").textContent="Token saved.";load()});
+$("tokDel").addEventListener("click",()=>{saveTok("");$("msg").textContent="Token and cached data removed from this device.";load()});
 $("reload").addEventListener("click",load);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")load()});
 $("apply").addEventListener("click",()=>{
