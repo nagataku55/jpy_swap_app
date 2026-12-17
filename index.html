@@ -64,6 +64,20 @@ h2{font:500 13px/1.3 -apple-system,system-ui,sans-serif;color:var(--mut);margin:
 @keyframes inl{from{opacity:.3;transform:translateX(-24px)}to{opacity:1;transform:none}}
 .in-r{animation:inr .18s ease-out}.in-l{animation:inl .18s ease-out}
 @media (prefers-reduced-motion:reduce){.in-r,.in-l{animation:none}}
+.pick{display:flex;gap:10px;margin:4px 0 12px}.pick>div{flex:1}
+select.ten{width:100%;font:500 17px -apple-system,system-ui,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink)}
+.card{background:var(--band);border-radius:10px;padding:12px 14px;margin:10px 0}
+.card .k{font-size:13px;color:var(--mut)}.card .big{font-size:30px;font-weight:600;line-height:1.2}.card .sub{display:flex;gap:18px;margin-top:8px;flex-wrap:wrap}.card .sub b{display:block;font-size:18px;font-weight:600}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.seg2{display:flex;gap:6px;flex-wrap:wrap}.seg2 button{flex:1;margin:0;min-height:40px;padding:0 8px;border:1px solid var(--rule);background:none;color:var(--ink);border-radius:8px;font-size:15px}
+.seg2 button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:var(--bg);font-weight:600}
+.cr3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.cr3 span{font-size:13px;color:var(--mut)}.cr3 b{display:block;font-size:22px;font-weight:600}.cr3 em{font-style:normal;font-size:15px}
+.pos{color:var(--pos)}.neg{color:var(--up)}
+:root{--pos:light-dark(#1e7b45,#5fd08a)}
+#crBars{margin-top:10px}.bar{display:grid;grid-template-columns:34px 1fr 80px;align-items:center;gap:8px;font-size:14px;margin:6px 0}.bar .tr{position:relative;height:14px}.bar .tr i{position:absolute;top:0;height:14px;border-radius:4px}.bar .tr:before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--rule)}.bar span:last-child{text-align:right}
+nav button{font-size:13px;padding:0 2px}
+.doc{font-size:15px;line-height:1.55}.doc h3{font-size:15px;margin:16px 0 4px}.doc p{margin:6px 0}.doc ul{padding-left:20px;margin:6px 0}.doc li{margin:4px 0}
+.doc .eq{background:var(--band);border-radius:8px;padding:8px 12px;font-family:ui-monospace,Menlo,monospace;font-size:14px}
 </style></head><body>
 <main>
 <div class="top"><h1>JPY Swap Rates</h1><button id="reload" class="g" aria-label="Reload latest data">Refresh</button></div>
@@ -106,6 +120,72 @@ h2{font:500 13px/1.3 -apple-system,system-ui,sans-serif;color:var(--mut);margin:
 <p class="note">Fly a×b×c = 2b − a − c, in bp.</p>
 </div>
 </section>
+<section id="tab-carry" hidden>
+<div class="seg" role="tablist" aria-label="Carry view" data-page="c"><button role="tab" data-sub="outright" aria-selected="true">Outright</button><button role="tab" data-sub="curve" aria-selected="false">Curve</button><button role="tab" data-sub="fly" aria-selected="false">Fly</button></div>
+<div id="c-outright"><div class="pick"><div><label for="cO">Tenor</label><select id="cO" class="ten"></select></div></div></div>
+<div id="c-curve" hidden><div class="pick"><div><label for="cC1">Front</label><select id="cC1" class="ten"></select></div><div><label for="cC2">Back</label><select id="cC2" class="ten"></select></div></div></div>
+<div id="c-fly" hidden><div class="pick"><div><label for="cF1">Front</label><select id="cF1" class="ten"></select></div><div><label for="cF2">Belly</label><select id="cF2" class="ten"></select></div><div><label for="cF3">Back</label><select id="cF3" class="ten"></select></div></div></div>
+<div class="card" id="crLevel"></div>
+<div class="row2">
+<div><label>Direction</label><div class="seg2" id="crDir"><button data-v="pay" aria-pressed="true">Pay</button><button data-v="rec" aria-pressed="false">Receive</button></div></div>
+<div><label for="crDv" id="crDvL">DV01 (JPY mn)</label><input id="crDv" type="number" inputmode="decimal" min="0" step="0.5" value="5"></div>
+</div>
+<label>Holding period</label>
+<div class="seg2 hp" id="crHp"><button data-v="1D">1D</button><button data-v="1W">1W</button><button data-v="1M" aria-pressed="true">1M</button><button data-v="3M">3M</button><button data-v="6M">6M</button><button data-v="1Y">1Y</button></div>
+<h2 id="crHead"></h2>
+<div class="cr3" id="crBox"></div>
+<div class="card" id="crTotal"></div>
+<h2>Risk profile</h2>
+<table><thead><tr><th>Leg</th><th>Rate</th><th>DV01 (JPY mn)</th></tr></thead><tbody id="crRisk"></tbody></table>
+<h2>Estimated carry and roll-down (JPY mn)</h2>
+<table><thead><tr><th>Period</th><th>Carry</th><th>Roll</th><th>Total</th></tr></thead><tbody id="crHor"></tbody></table>
+<div id="crBars"></div>
+<p class="note">Uses realtime rates. Indicative only. See Appendix for the calculation.</p>
+</section>
+<section id="tab-appendix" hidden>
+<div class="doc">
+<h2>Carry &amp; roll-down: calculation</h2>
+<h3>1. Positions</h3>
+<p>Each trade is built from par OIS legs at the realtime rates. Each leg has a direction (Pay = pay fixed, Rec = receive fixed) and a DV01 in JPY mn.</p>
+<ul>
+<li><b>Outright</b>: one leg. Pay = pay fixed. DV01 = the input.</li>
+<li><b>Curve a × b</b> (level = b − a): Pay = pay b, receive a. Both legs carry the DV01 input (DV01-neutral).</li>
+<li><b>Fly a × b × c</b> (level = 2b − a − c): Pay = pay the belly b, receive the wings a and c. Each wing carries the DV01 input; the belly carries twice that (DV01-neutral).</li>
+</ul>
+<p>Risk profile shows each leg's signed DV01 (+ = pay fixed, i.e. gains when rates rise) and the net.</p>
+<h3>2. Carry (per leg, receive-fixed view)</h3>
+<p class="eq">carry<sub>bp</sub> = (S<sub>T</sub> − OIS<sub>h</sub>) × h ÷ A<sub>T</sub></p>
+<ul>
+<li>S<sub>T</sub>: par swap rate of the leg's tenor T.</li>
+<li>OIS<sub>h</sub>: par rate for the holding period h (1D, 1W, 1M, 3M, 6M, 1Y), linearly interpolated on the curve. This is the floating rate the position is assumed to earn or pay over h.</li>
+<li>h: holding period in years (1D = 1/365, 1W = 7/365, 1M = 1/12, 3M = 0.25, 6M = 0.5, 1Y = 1).</li>
+<li>A<sub>T</sub>: annuity (PV01 per unit notional) of the T-year swap: sum of accrual × discount factor over annual fixed periods counted back from T. Discount factors come from an annual-pay bootstrap of the par curve (log-linear between years; simple money-market discounting up to 1Y).</li>
+</ul>
+<p>Dividing by A<sub>T</sub> turns the running accrual into bp of rate, so it can be multiplied by DV01.</p>
+<h3>3. Roll-down (per leg, receive-fixed view)</h3>
+<p class="eq">roll<sub>bp</sub> = S<sub>T</sub> − S<sub>T−h</sub></p>
+<p>After h, a T-year swap becomes a (T − h)-year swap. With an unchanged curve it is revalued at S<sub>T−h</sub>, linearly interpolated between quoted par rates.</p>
+<h3>4. P&amp;L</h3>
+<p class="eq">P&amp;L<sub>leg</sub> (JPY mn) = −direction × (carry<sub>bp</sub> or roll<sub>bp</sub>) × DV01<sub>leg</sub></p>
+<p>direction = +1 for Pay, −1 for Rec, so a receiver earns positive carry/roll when S<sub>T</sub> is above OIS<sub>h</sub> / above S<sub>T−h</sub>. Trade P&amp;L is the sum over legs. Total C&amp;R = carry + roll-down.</p>
+<p>The bp figures shown for the trade are total P&amp;L ÷ DV01 input (for a fly, the wing DV01).</p>
+<h3>5. Estimated carry and roll-down</h3>
+<p>The same calculation for each holding period. A period is shown as “—” when it is not shorter than every leg tenor.</p>
+<h3>6. Assumptions</h3>
+<ul>
+<li>Curve unchanged over the holding period (no rate moves, no forwards realised).</li>
+<li>OIS<sub>h</sub> is the term rate fixed today; daily compounding of the realised overnight rate is not modelled.</li>
+<li>Linear interpolation of par rates; no convexity, no day-count or calendar adjustments.</li>
+<li>Uses realtime rates from SpotRate. Indicative only.</li>
+</ul>
+<h2>Other definitions</h2>
+<ul>
+<li>diff = realtime − close, in bp.</li>
+<li>Curve a × b = S<sub>b</sub> − S<sub>a</sub>; Fly a × b × c = 2S<sub>b</sub> − S<sub>a</sub> − S<sub>c</sub>, in bp.</li>
+<li>Forward rates (e.g. 2Y1Y = 1Y swap starting in 2Y) are computed with the QuantLib TONA OIS bootstrap from jpy-swap-bdh (Japan calendar, spot T+2). Realtime uses today, close uses close_date as valuation date.</li>
+</ul>
+</div>
+</section>
 <div id="stat"></div>
 
 <details id="ed"><summary>Override data</summary>
@@ -117,7 +197,7 @@ h2{font:500 13px/1.3 -apple-system,system-ui,sans-serif;color:var(--mut);margin:
 <div id="msg"></div>
 </details>
 </main>
-<nav role="tablist"><button role="tab" id="t-market" data-tab="market" aria-selected="true">SpotRate</button><button role="tab" id="t-forward" data-tab="forward" aria-selected="false">ForwardRate</button></nav>
+<nav role="tablist"><button role="tab" id="t-market" data-tab="market" aria-selected="true">SpotRate</button><button role="tab" id="t-forward" data-tab="forward" aria-selected="false">ForwardRate</button><button role="tab" id="t-carry" data-tab="carry" aria-selected="false">Carry&amp;Roll</button><button role="tab" id="t-appendix" data-tab="appendix" aria-selected="false">Appendix</button></nav>
 <script>
 {
 const KEY="jpyswap.data.v1";
@@ -154,7 +234,7 @@ function render(){
   $("tfly").innerHTML=sprRows([[2,5,10],[5,10,20]],[-1,2,-1]);
   $("tb").innerHTML=rows.map(r=>{const d=bp(r);return `<tr class="${/^(1Y|10Y)$/.test(r.t)?"sec":""}"><td>${esc(r.t)}</td><td class="rt">${fmt(r.rt)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${fmt(r.cl)}</td></tr>`}).join("");
   $("keys").innerHTML=["2Y","5Y","10Y"].map(k=>{const r=rows.find(x=>x.t===k);if(!r)return"";const d=bp(r);return `<div><span>${k}</span><strong>${r.rt.toFixed(4)}</strong> <em class="${cls(d)}">${sgn(d)}</em></div>`}).join("");
-  draw();renderFwd();
+  draw();renderFwd();renderCR();
 }
 function plot(svg,ser,ticks,lin){
   const W=svg.clientWidth||340,H=220,p={l:36,r:8,t:10,b:24};
@@ -210,17 +290,70 @@ function renderFwd(){
 }
 function draw(){plot($("chart"),rows.map(r=>({t:r.t,y:r.y,a:r.rt,b:r.cl})),["1M","1Y","2Y","5Y","10Y","20Y","40Y"])}
 // Outright / Curve / Fly switch on each page (p = "s" spot, "f" forward): tap the buttons or swipe left / right
-const SUBS=["outright","curve","fly"],SUBK={s:"jpyswap.spotview",f:"jpyswap.fwdview"};
-function showSub(p,v){if(!SUBS.includes(v))v="outright";for(const b of document.querySelectorAll(`.seg[data-page="${p}"] button`)){const on=b.dataset.sub===v;b.setAttribute("aria-selected",on);$(p+"-"+b.dataset.sub).hidden=!on}try{localStorage.setItem(SUBK[p],v)}catch(e){}if(p==="s")draw();else renderFwd()}
+const SUBS=["outright","curve","fly"],SUBK={s:"jpyswap.spotview",f:"jpyswap.fwdview",c:"jpyswap.crview"};
+function showSub(p,v){if(!SUBS.includes(v))v="outright";for(const b of document.querySelectorAll(`.seg[data-page="${p}"] button`)){const on=b.dataset.sub===v;b.setAttribute("aria-selected",on);$(p+"-"+b.dataset.sub).hidden=!on}try{localStorage.setItem(SUBK[p],v)}catch(e){}if(p==="s")draw();else if(p==="f")renderFwd();else renderCR()}
 document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>showSub(b.parentElement.dataset.page,b.dataset.sub)));
-for(const [p,page] of [["s","tab-market"],["f","tab-forward"]]){let x0=null,y0=0,t0=0;const area=$(page);
-area.addEventListener("touchstart",e=>{if(e.touches.length!==1||e.target.closest("details,input,textarea")){x0=null;return}x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
+for(const [p,page] of [["s","tab-market"],["f","tab-forward"],["c","tab-carry"]]){let x0=null,y0=0,t0=0;const area=$(page);
+area.addEventListener("touchstart",e=>{if(e.touches.length!==1||e.target.closest("details,input,textarea,select")){x0=null;return}x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
 area.addEventListener("touchend",e=>{if(x0===null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
   if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(dy)*1.5||Date.now()-t0>800)return;
   const cur=SUBS.findIndex(v=>!$(p+"-"+v).hidden),nx=cur+(dx<0?1:-1);if(nx<0||nx>=SUBS.length)return;
   showSub(p,SUBS[nx]);const el=$(p+"-"+SUBS[nx]);el.classList.remove("in-l","in-r");void el.offsetWidth;el.classList.add(dx<0?"in-r":"in-l")},{passive:true});}
+// ===== Carry & Roll =====
+const HP={"1D":1/365,"1W":7/365,"1M":1/12,"3M":.25,"6M":.5,"1Y":1};
+const CRK="jpyswap.cr";let cr={O:"5Y",C1:"2Y",C2:"5Y",F1:"1Y",F2:"3Y",F3:"5Y",dir:"pay",dv:5,hp:"1M"};
+try{Object.assign(cr,JSON.parse(localStorage.getItem(CRK))||{})}catch(e){}
+const saveCR=()=>{try{localStorage.setItem(CRK,JSON.stringify(cr))}catch(e){}};
+function parLin(t){const p=rows;if(!p.length)return NaN;if(t<=p[0].y)return p[0].rt;for(let i=1;i<p.length;i++)if(t<=p[i].y){const a=p[i-1],b=p[i];return a.rt+(b.rt-a.rt)*(t-a.y)/(b.y-a.y)}return p[p.length-1].rt}
+function annuityFn(){const df=bootstrap("rt");const D=t=>{if(t<=1)return 1/(1+parLin(t)/100*t);const n=Math.floor(t),m=Math.min(n+1,df.length-1);if(n>=df.length-1)return df[df.length-1];const w=t-n;return Math.exp(Math.log(df[n])*(1-w)+Math.log(df[m])*w)};
+  return T=>{if(T<=1)return T*D(T);let a=0;for(let t=T;t>1e-9;t-=1)a+=Math.min(1,t)*D(t);return a}}
+const sgnF=(v,d)=>(v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(d),pn=v=>v>0.0000001?"pos":v<-0.0000001?"neg":"z";
+const yen=v=>`${v>0?"+":v<0?"−":""}¥${Math.abs(v).toFixed(1)}mn`;
+function legs(){const m=$("c-curve").hidden?($("c-fly").hidden?"outright":"fly"):"curve",d=cr.dir==="pay"?1:-1,v=+cr.dv||0;
+  // sign: +1 = pay fixed. Pay curve = pay back / rec front. Pay fly = pay belly / rec wings.
+  if(m==="outright")return {m,L:[{t:cr.O,s:d,dv:v}]};
+  if(m==="curve")return {m,L:[{t:cr.C1,s:-d,dv:v},{t:cr.C2,s:d,dv:v}]};
+  return {m,L:[{t:cr.F1,s:-d,dv:v},{t:cr.F2,s:d,dv:2*v},{t:cr.F3,s:-d,dv:v}]}}
+function crCalc(L,hp,A){const h=HP[hp],r=parLin(h);let c=0,ro=0,ok=true;
+  for(const l of L){const R=rows.find(x=>x.t===l.t);if(!R||R.y<=h+1e-9){ok=false;continue}
+    const cb=(R.rt-r)*100*h/A(R.y),rb=(R.rt-parLin(R.y-h))*100;c+=-l.s*cb*l.dv;ro+=-l.s*rb*l.dv}
+  return {c,ro,t:c+ro,ok,r}}
+function renderCR(){
+  if(!rows.length)return;
+  const opts=rows.filter(r=>r.y>=1/12-1e-9).map(r=>r.t);
+  for(const [id,k] of [["cO","O"],["cC1","C1"],["cC2","C2"],["cF1","F1"],["cF2","F2"],["cF3","F3"]]){const e=$(id);if(e.options.length!==opts.length)e.innerHTML=opts.map(t=>`<option>${t}</option>`).join("");if(!opts.includes(cr[k]))cr[k]=opts[0];e.value=cr[k]}
+  for(const b of $("crDir").children)b.setAttribute("aria-pressed",b.dataset.v===cr.dir);
+  for(const b of $("crHp").children)b.setAttribute("aria-pressed",b.dataset.v===cr.hp);
+  $("crDv").value=cr.dv;
+  const {m,L}=legs(),R=t=>rows.find(x=>x.t===t),A=annuityFn(),bpv=v=>`${sgnF(v,3)}bp`;
+  $("crDvL").textContent=m==="fly"?"Wing DV01 (JPY mn)":"DV01 (JPY mn)";
+  // levels
+  let h="";
+  if(m==="outright"){const a=R(cr.O);h=`<div class="k">${cr.O} · Rate</div><div class="big">${a.rt.toFixed(5)}%</div>`}
+  else if(m==="curve"){const a=R(cr.C1),b=R(cr.C2),v=(b.rt-a.rt)*100;h=`<div class="k">${cr.C1} × ${cr.C2} · Curve level</div><div class="big ${pn(v)}">${bpv(v)}</div><div class="sub"><div><span class="k">${cr.C1}</span><b>${a.rt.toFixed(5)}</b></div><div><span class="k">${cr.C2}</span><b>${b.rt.toFixed(5)}</b></div></div>`}
+  else{const a=R(cr.F1),b=R(cr.F2),c=R(cr.F3),v=(2*b.rt-a.rt-c.rt)*100,s1=(b.rt-a.rt)*100,s2=(c.rt-b.rt)*100;
+    h=`<div class="k">${cr.F1} × ${cr.F2} × ${cr.F3} · Fly level</div><div class="big ${pn(v)}">${bpv(v)}</div><div class="sub"><div><span class="k">${cr.F1} × ${cr.F2} curve</span><b class="${pn(s1)}">${bpv(s1)}</b></div><div><span class="k">${cr.F2} × ${cr.F3} curve</span><b class="${pn(s2)}">${bpv(s2)}</b></div></div>`}
+  $("crLevel").innerHTML=h;
+  // holding period
+  const x=crCalc(L,cr.hp,A),dv=+cr.dv||0,bp=v=>dv?v/dv:0;
+  $("crHead").textContent=`${cr.hp} carry and roll-down · OIS ${x.r.toFixed(5)}%`;
+  const cell=(k,v)=>`<div><span>${k}</span><b class="${pn(v)}">${sgnF(bp(v),1)}bp</b><em class="${pn(v)}">${yen(v)}</em></div>`;
+  $("crBox").innerHTML=x.ok?cell("Carry",x.c)+cell("Roll-down",x.ro)+cell("Total C&R",x.t):'<div><span>Holding period must be shorter than every leg tenor.</span></div>';
+  $("crTotal").innerHTML=x.ok?`<div class="k">Total C&amp;R (${cr.hp})</div><div class="big ${pn(x.t)}">${yen(x.t)}</div><div class="k">${sgnF(bp(x.t),2)}bp on ${dv} mn DV01</div>`:"";
+  // risk
+  let net=0;$("crRisk").innerHTML=L.map(l=>{const r=R(l.t),d=l.s*l.dv;net+=d;return `<tr><td>${l.t} ${l.s>0?"Pay":"Rec"}</td><td>${r.rt.toFixed(5)}</td><td class="${pn(d)}">${sgnF(d,1)}</td></tr>`}).join("")+`<tr class="sec"><td>Net DV01</td><td></td><td class="${pn(net)}">${sgnF(net,1)}</td></tr>`;
+  // horizons
+  const H=Object.keys(HP).map(k=>({k,...crCalc(L,k,A)}));
+  $("crHor").innerHTML=H.map(o=>o.ok?`<tr${o.k===cr.hp?' class="sec"':""}><td>${o.k}</td><td class="${pn(o.c)}">${sgnF(o.c,1)}</td><td class="${pn(o.ro)}">${sgnF(o.ro,1)}</td><td class="${pn(o.t)} rt">${sgnF(o.t,1)}</td></tr>`:`<tr><td>${o.k}</td><td colspan="3" class="z">—</td></tr>`).join("");
+  const mx=Math.max(1e-9,...H.filter(o=>o.ok).map(o=>Math.abs(o.t)));
+  $("crBars").innerHTML=H.filter(o=>o.ok).map(o=>{const w=Math.abs(o.t)/mx*50;return `<div class="bar"><span>${o.k}</span><div class="tr"><i style="left:${o.t>=0?50:50-w}%;width:${w}%;background:var(${o.t>=0?"--pos":"--up"})"></i></div><span class="${pn(o.t)}">${yen(o.t)}</span></div>`}).join("");
+}
+for(const [id,k] of [["cO","O"],["cC1","C1"],["cC2","C2"],["cF1","F1"],["cF2","F2"],["cF3","F3"]])$(id).addEventListener("change",e=>{cr[k]=e.target.value;saveCR();renderCR()});
+$("crDir").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;cr.dir=b.dataset.v;saveCR();renderCR()});
+$("crHp").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;cr.hp=b.dataset.v;saveCR();renderCR()});
+$("crDv").addEventListener("input",e=>{cr.dv=Math.max(0,parseFloat(e.target.value)||0);saveCR();renderCR()});
 const TABK="jpyswap.tab";
-function showTab(t){if(t!=="forward")t="market";for(const k of["market","forward"]){$("tab-"+k).hidden=k!==t;$("t-"+k).setAttribute("aria-selected",k===t)}try{localStorage.setItem(TABK,t)}catch(e){}draw();renderFwd();window.scrollTo(0,0)}
+function showTab(t){if(!["forward","carry","appendix"].includes(t))t="market";for(const k of["market","forward","carry","appendix"]){$("tab-"+k).hidden=k!==t;$("t-"+k).setAttribute("aria-selected",k===t)}try{localStorage.setItem(TABK,t)}catch(e){}draw();renderFwd();renderCR();window.scrollTo(0,0)}
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 new ResizeObserver(draw).observe($("chart"));new ResizeObserver(renderFwd).observe($("fchart"));
 function fillForm(){const s=cur();$("inToday").value=s.today||"";$("inClose").value=s.close||"";$("inData").value=s.csv}
@@ -246,7 +379,7 @@ $("apply").addEventListener("click",()=>{
   render();$("msg").textContent=n+" rows applied (saved on this device only).";
 });
 $("reset").addEventListener("click",()=>{try{localStorage.removeItem(KEY)}catch(e){}st=null;fillForm();render();$("msg").textContent="Reverted to published data."});
-let t0,v0,v1;try{t0=localStorage.getItem(TABK);v0=localStorage.getItem(SUBK.s);v1=localStorage.getItem(SUBK.f)}catch(e){}showSub("s",v0);showSub("f",v1);showTab(t0);render();load();
+let t0,v0,v1;try{t0=localStorage.getItem(TABK);v0=localStorage.getItem(SUBK.s);v1=localStorage.getItem(SUBK.f)}catch(e){}showSub("s",v0);showSub("f",v1);let v2;try{v2=localStorage.getItem(SUBK.c)}catch(e){}showSub("c",v2);showTab(t0);render();load();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 }
 </script>
