@@ -56,16 +56,31 @@ nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--bg);bor
 nav button{flex:1;margin:0;border:0;border-radius:0;background:none;color:var(--mut);min-height:52px;font-size:14px;border-top:2px solid transparent}
 nav button[aria-selected=true]{color:var(--teal);border-top-color:var(--teal);font-weight:600}
 h2{font:500 13px/1.3 -apple-system,system-ui,sans-serif;color:var(--mut);margin:18px 0 6px;text-transform:uppercase;letter-spacing:.04em}
+.seg{display:flex;border:1px solid var(--teal);border-radius:8px;overflow:hidden;margin:14px 0 8px}
+.seg button{flex:1;margin:0;border:0;border-radius:0;min-height:36px;padding:0 8px;font-size:14px;background:none;color:var(--teal)}
+.seg button+button{border-left:1px solid var(--teal)}
+.seg button[aria-selected=true]{background:var(--teal);color:var(--bg);font-weight:600}
 </style></head><body>
 <main>
 <div class="top"><h1>JPY Swap Rates</h1><button id="reload" class="g" aria-label="Reload latest data">Refresh</button></div>
 <div class="meta"><span>today <b id="today"></b></span><span>close <b id="close"></b></span><span id="src"></span></div>
 <section id="tab-market">
+<div class="seg" role="tablist" aria-label="Spot view"><button role="tab" data-sub="outright" aria-selected="true">Outright</button><button role="tab" data-sub="curve" aria-selected="false">Curve</button><button role="tab" data-sub="fly" aria-selected="false">Fly</button></div>
+<div id="sub-outright">
 <div class="keys" id="keys"></div>
 <svg id="chart" role="img" aria-label="Yield curve"></svg>
 <div class="leg"><span><i></i>realtime</span><span><i class="c"></i>close</span></div>
 <table><thead><tr><th>Tenor</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="tb"></tbody></table>
 <p class="note">diff = realtime − close, in bp.</p>
+</div>
+<div id="sub-curve" hidden>
+<table><thead><tr><th>Curve</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="tcurve"></tbody></table>
+<p class="note">Curve a×b = b − a, in bp.</p>
+</div>
+<div id="sub-fly" hidden>
+<table><thead><tr><th>Fly</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="tfly"></tbody></table>
+<p class="note">Fly a×b×c = 2b − a − c, in bp.</p>
+</div>
 </section>
 <section id="tab-forward" hidden>
 <h2>1Y forwards</h2>
@@ -87,7 +102,7 @@ h2{font:500 13px/1.3 -apple-system,system-ui,sans-serif;color:var(--mut);margin:
 <div id="msg"></div>
 </details>
 </main>
-<nav role="tablist"><button role="tab" id="t-market" data-tab="market" aria-selected="true">MarketRate</button><button role="tab" id="t-forward" data-tab="forward" aria-selected="false">ForwardRate</button></nav>
+<nav role="tablist"><button role="tab" id="t-market" data-tab="market" aria-selected="true">SpotRate</button><button role="tab" id="t-forward" data-tab="forward" aria-selected="false">ForwardRate</button></nav>
 <script>
 {
 const KEY="jpyswap.data.v1";
@@ -118,6 +133,10 @@ function render(){
   $("today").textContent=s.today||"—";
   $("close").textContent=s.close||"—";
   $("src").textContent=s.saved?"Local override":"";
+  const R=Object.fromEntries(rows.map(r=>[r.t,r])),spr=(legs,w)=>{if(!legs.every(t=>R[t]))return null;const f=k=>legs.reduce((s,t,i)=>s+w[i]*R[t][k],0)*100;return {rt:f("rt"),cl:f("cl")}};
+  const sprRows=(list,w)=>list.map(legs=>{const v=spr(legs.map(x=>x+"Y"),w);if(!v)return"";const d=Math.round((v.rt-v.cl)*1e3)/1e3;return `<tr><td>${legs.join("×")}</td><td class="rt">${v.rt.toFixed(3)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${v.cl.toFixed(3)}</td></tr>`}).join("");
+  $("tcurve").innerHTML=sprRows([[2,5],[5,10],[10,20]],[-1,1]);
+  $("tfly").innerHTML=sprRows([[2,5,10],[5,10,20]],[-1,2,-1]);
   $("tb").innerHTML=rows.map(r=>{const d=bp(r);return `<tr class="${/^(1Y|10Y)$/.test(r.t)?"sec":""}"><td>${esc(r.t)}</td><td class="rt">${fmt(r.rt)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${fmt(r.cl)}</td></tr>`}).join("");
   $("keys").innerHTML=["2Y","5Y","10Y"].map(k=>{const r=rows.find(x=>x.t===k);if(!r)return"";const d=bp(r);return `<div><span>${k}</span><strong>${r.rt.toFixed(4)}</strong> <em class="${cls(d)}">${sgn(d)}</em></div>`}).join("");
   draw();renderFwd();
@@ -168,6 +187,9 @@ function renderFwd(){
   plot($("fchart"),FWD[0].list||[],["1Y1Y","3Y1Y","5Y1Y","7Y1Y","9Y1Y","11Y1Y"],true);
 }
 function draw(){plot($("chart"),rows.map(r=>({t:r.t,y:r.y,a:r.rt,b:r.cl})),["1M","1Y","2Y","5Y","10Y","20Y","40Y"])}
+const SUBK="jpyswap.spotview";
+function showSub(v){if(!["outright","curve","fly"].includes(v))v="outright";for(const b of document.querySelectorAll(".seg button")){const on=b.dataset.sub===v;b.setAttribute("aria-selected",on);$("sub-"+b.dataset.sub).hidden=!on}try{localStorage.setItem(SUBK,v)}catch(e){}draw()}
+document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>showSub(b.dataset.sub)));
 const TABK="jpyswap.tab";
 function showTab(t){if(t!=="forward")t="market";for(const k of["market","forward"]){$("tab-"+k).hidden=k!==t;$("t-"+k).setAttribute("aria-selected",k===t)}try{localStorage.setItem(TABK,t)}catch(e){}draw();renderFwd();window.scrollTo(0,0)}
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
@@ -195,7 +217,7 @@ $("apply").addEventListener("click",()=>{
   render();$("msg").textContent=n+" rows applied (saved on this device only).";
 });
 $("reset").addEventListener("click",()=>{try{localStorage.removeItem(KEY)}catch(e){}st=null;fillForm();render();$("msg").textContent="Reverted to published data."});
-let t0;try{t0=localStorage.getItem(TABK)}catch(e){}showTab(t0);render();load();
+let t0,v0;try{t0=localStorage.getItem(TABK);v0=localStorage.getItem(SUBK)}catch(e){}showSub(v0);showTab(t0);render();load();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 }
 </script>
