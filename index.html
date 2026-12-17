@@ -74,7 +74,7 @@ h2{font:500 13px/1.3 -apple-system,system-ui,sans-serif;color:var(--mut);margin:
 <table><thead><tr><th>Forward</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="fw1"></tbody></table>
 <h2>2Y forwards</h2>
 <table><thead><tr><th>Forward</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="fw2"></tbody></table>
-<p class="note">e.g. 2Y1Y = 1Y swap starting in 2Y. diff = realtime − close, in bp. Calculated from the MarketRate curve.</p>
+<p class="note">e.g. 2Y1Y = 1Y swap starting in 2Y. diff = realtime − close, in bp. <span id="fsrc"></span></p>
 </section>
 <div id="stat"></div>
 
@@ -156,9 +156,12 @@ const FWD=[
 ];
 function fwd(df,s,t){if(s+t>=df.length)return NaN;let a=0;for(let i=s+1;i<=s+t;i++)a+=df[i];return (df[s]-df[s+t])/a*100}
 function renderFwd(){
-  const dr=rows.length?bootstrap("rt"):[],dc=rows.length?bootstrap("cl"):[];
+  // Published data carries forwards computed with QuantLib (jpy-swap-bdh). Only a local paste override falls back to the in-app approximation.
+  const pubF=!(st&&st.csv)&&pub&&Array.isArray(pub.forwards)?new Map(pub.forwards.map(r=>[r[0],r])):null;
+  const dr=!pubF&&rows.length?bootstrap("rt"):[],dc=!pubF&&rows.length?bootstrap("cl"):[];
+  $("fsrc").textContent=pubF?"Computed with QuantLib OIS curve bootstrap (TONA, Japan calendar, spot T+2).":rows.length?"Approximation from the local override data (annual-pay bootstrap), not the QuantLib calculation.":"";
   for(const g of FWD){
-    const list=g.starts.map(s=>({t:s+"Y"+g.t+"Y",y:s,a:fwd(dr,s,g.t),b:fwd(dc,s,g.t)})).filter(r=>!isNaN(r.a));
+    const list=g.starts.map(s=>{const t=s+"Y"+g.t+"Y";if(pubF){const r=pubF.get(t);return {t,y:s,a:r?r[1]:NaN,b:r?r[2]:NaN}}return {t,y:s,a:fwd(dr,s,g.t),b:fwd(dc,s,g.t)}}).filter(r=>!isNaN(r.a));
     g.list=list;
     $(g.id).innerHTML=list.map(r=>{const d=Math.round((r.a-r.b)*1e5)/1e3;return `<tr><td>${r.t}</td><td class="rt">${r.a.toFixed(5)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${r.b.toFixed(5)}</td></tr>`}).join("");
   }
