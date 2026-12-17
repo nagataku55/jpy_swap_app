@@ -66,6 +66,11 @@ h2{font:500 13px/1.3 -apple-system,system-ui,sans-serif;color:var(--mut);margin:
 <div class="leg"><span><i></i>realtime</span><span><i class="c"></i>close</span></div>
 <table><thead><tr><th>Tenor</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="tb"></tbody></table>
 <p class="note">diff = realtime − close, in bp.</p>
+<h2>Curve (bp)</h2>
+<table><thead><tr><th>Curve</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="tcurve"></tbody></table>
+<h2>Fly (bp)</h2>
+<table><thead><tr><th>Fly</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="tfly"></tbody></table>
+<p class="note">Curve a×b = b − a. Fly a×b×c = 2b − a − c. All in bp.</p>
 </section>
 <section id="tab-forward" hidden>
 <h2>1Y forwards</h2>
@@ -118,6 +123,10 @@ function render(){
   $("today").textContent=s.today||"—";
   $("close").textContent=s.close||"—";
   $("src").textContent=s.saved?"Local override":"";
+  const R=Object.fromEntries(rows.map(r=>[r.t,r])),spr=(legs,w)=>{if(!legs.every(t=>R[t]))return null;const f=k=>legs.reduce((s,t,i)=>s+w[i]*R[t][k],0)*100;return {rt:f("rt"),cl:f("cl")}};
+  const sprRows=(list,w)=>list.map(legs=>{const v=spr(legs.map(x=>x+"Y"),w);if(!v)return"";const d=Math.round((v.rt-v.cl)*1e3)/1e3;return `<tr><td>${legs.join("×")}</td><td class="rt">${v.rt.toFixed(3)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${v.cl.toFixed(3)}</td></tr>`}).join("");
+  $("tcurve").innerHTML=sprRows([[2,5],[5,10],[10,20]],[-1,1]);
+  $("tfly").innerHTML=sprRows([[2,5,10],[5,10,20]],[-1,2,-1]);
   $("tb").innerHTML=rows.map(r=>{const d=bp(r);return `<tr class="${/^(1Y|10Y)$/.test(r.t)?"sec":""}"><td>${esc(r.t)}</td><td class="rt">${fmt(r.rt)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${fmt(r.cl)}</td></tr>`}).join("");
   $("keys").innerHTML=["2Y","5Y","10Y"].map(k=>{const r=rows.find(x=>x.t===k);if(!r)return"";const d=bp(r);return `<div><span>${k}</span><strong>${r.rt.toFixed(4)}</strong> <em class="${cls(d)}">${sgn(d)}</em></div>`}).join("");
   draw();renderFwd();
