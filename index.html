@@ -51,15 +51,41 @@ button.g{background:none;color:var(--teal)}
 button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 #msg{font-size:13px;margin-top:8px;color:var(--mut)}
 #stat{font-size:12px;color:var(--mut);margin-top:4px}
+main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--bg);border-top:1px solid var(--rule);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;margin:0;border:0;border-radius:0;background:none;color:var(--mut);min-height:52px;font-size:14px;border-top:2px solid transparent}
+nav button[aria-selected=true]{color:var(--teal);border-top-color:var(--teal);font-weight:600}
+h2{font:500 13px/1.3 -apple-system,system-ui,sans-serif;color:var(--mut);margin:18px 0 6px;text-transform:uppercase;letter-spacing:.04em}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -16px;padding:0 16px}
+table.fw{font-size:14px}
+table.fw th,table.fw td{padding:6px 7px;white-space:nowrap}
+table.fw th:first-child,table.fw td:first-child{position:sticky;left:0;background:var(--bg);z-index:1}
+table.fw td{text-align:right;line-height:1.25}
+table.fw td small{display:block;font-size:11px}
+table.fw td.na{color:var(--rule)}
+.seg{display:inline-flex;border:1px solid var(--teal);border-radius:6px;overflow:hidden;margin:4px 0 10px}
+.seg button{margin:0;border:0;border-radius:0;min-height:34px;padding:0 14px;font-size:13px;background:none;color:var(--teal)}
+.seg button[aria-pressed=true]{background:var(--teal);color:var(--bg)}
 </style></head><body>
 <main>
 <div class="top"><h1>JPY Swap Rates</h1><button id="reload" class="g" aria-label="Reload latest data">Refresh</button></div>
 <div class="meta"><span>today <b id="today"></b></span><span>close <b id="close"></b></span><span id="src"></span></div>
+<section id="tab-market">
 <div class="keys" id="keys"></div>
 <svg id="chart" role="img" aria-label="Yield curve"></svg>
 <div class="leg"><span><i></i>realtime</span><span><i class="c"></i>close</span></div>
 <table><thead><tr><th>Tenor</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="tb"></tbody></table>
 <p class="note">diff = realtime − close, in bp.</p>
+</section>
+<section id="tab-forward" hidden>
+<h2>1Y forward curve (start × 1Y)</h2>
+<svg id="fchart" role="img" aria-label="One-year forward rate curve"></svg>
+<div class="leg"><span><i></i>realtime</span><span><i class="c"></i>close</span></div>
+<h2>Forward swap rates (start × tenor)</h2>
+<div class="seg" role="group" aria-label="Value shown"><button data-v="rt" aria-pressed="true">realtime</button><button data-v="cl" aria-pressed="false">close</button></div>
+<div class="scroll"><table class="fw" id="fw"></table></div>
+<p class="note">Rows: start, columns: tenor. Small figure = diff vs close in bp. Bootstrapped from the MarketRate par swap curve (annual fixed payments, par rates interpolated with a monotone cubic spline, money-market style discounting up to 1Y). Indicative only.</p>
+</section>
 <div id="stat"></div>
 
 <details id="ed"><summary>Override data</summary>
@@ -71,6 +97,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-vi
 <div id="msg"></div>
 </details>
 </main>
+<nav role="tablist"><button role="tab" id="t-market" data-tab="market" aria-selected="true">MarketRate</button><button role="tab" id="t-forward" data-tab="forward" aria-selected="false">ForwardRate</button></nav>
 <script>
 {
 const KEY="jpyswap.data.v1";
@@ -103,23 +130,53 @@ function render(){
   $("src").textContent=s.saved?"Local override":"";
   $("tb").innerHTML=rows.map(r=>{const d=bp(r);return `<tr class="${/^(1Y|10Y)$/.test(r.t)?"sec":""}"><td>${esc(r.t)}</td><td class="rt">${fmt(r.rt)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${fmt(r.cl)}</td></tr>`}).join("");
   $("keys").innerHTML=["2Y","5Y","10Y"].map(k=>{const r=rows.find(x=>x.t===k);if(!r)return"";const d=bp(r);return `<div><span>${k}</span><strong>${r.rt.toFixed(4)}</strong> <em class="${cls(d)}">${sgn(d)}</em></div>`}).join("");
-  draw();
+  draw();renderFwd();
 }
-function draw(){
-  const svg=$("chart"),W=svg.clientWidth||340,H=220,p={l:36,r:8,t:10,b:24};
-  if(!rows.length){svg.innerHTML="";return}
-  const xs=r=>Math.sqrt(r.y),xmax=Math.sqrt(Math.max(...rows.map(r=>r.y)));
-  const vals=rows.flatMap(r=>[r.rt,r.cl]);let lo=Math.floor(Math.min(...vals)*4)/4,hi=Math.ceil(Math.max(...vals)*4)/4;if(hi===lo)hi+=.25;
-  const X=r=>p.l+(W-p.l-p.r)*xs(r)/xmax,Y=v=>p.t+(H-p.t-p.b)*(1-(v-lo)/(hi-lo));
+function plot(svg,ser,ticks,fmtTick){
+  const W=svg.clientWidth||340,H=220,p={l:36,r:8,t:10,b:24};
+  if(!ser.length){svg.innerHTML="";return}
+  const xmax=Math.sqrt(Math.max(...ser.map(r=>r.y)));
+  const vals=ser.flatMap(r=>[r.a,r.b]);let lo=Math.floor(Math.min(...vals)*4)/4,hi=Math.ceil(Math.max(...vals)*4)/4;if(hi===lo)hi+=.25;
+  const X=r=>p.l+(W-p.l-p.r)*Math.sqrt(r.y)/xmax,Y=v=>p.t+(H-p.t-p.b)*(1-(v-lo)/(hi-lo));
   let g="";
   for(let v=lo;v<=hi+1e-9;v+=(hi-lo)>2?.5:.25)g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${p.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${v.toFixed(2)}</text>`;
-  for(const t of["1M","1Y","2Y","5Y","10Y","20Y","40Y"]){const r=rows.find(x=>x.t===t);if(r)g+=`<line x1="${X(r)}" x2="${X(r)}" y1="${H-p.b}" y2="${H-p.b+4}" stroke="var(--mut)"/><text x="${X(r)}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mut)">${t}</text>`}
-  const path=k=>rows.map((r,i)=>(i?"L":"M")+X(r).toFixed(1)+","+Y(r[k]).toFixed(1)).join("");
-  g+=`<path d="${path("cl")}" fill="none" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
-  g+=`<path d="${path("rt")}" fill="none" stroke="var(--teal)" stroke-width="2.2"/>`;
+  for(const t of ticks){const r=ser.find(x=>x.t===t);if(r)g+=`<line x1="${X(r)}" x2="${X(r)}" y1="${H-p.b}" y2="${H-p.b+4}" stroke="var(--mut)"/><text x="${X(r)}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mut)">${t}</text>`}
+  const path=k=>ser.map((r,i)=>(i?"L":"M")+X(r).toFixed(1)+","+Y(r[k]).toFixed(1)).join("");
+  g+=`<path d="${path("b")}" fill="none" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+  g+=`<path d="${path("a")}" fill="none" stroke="var(--teal)" stroke-width="2.2"/>`;
   svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.innerHTML=g;
 }
-new ResizeObserver(draw).observe($("chart"));
+// ---- Forward curve: bootstrap annual discount factors from par swap rates ----
+function bootstrap(k){
+  const pts=rows.map(r=>({y:r.y,s:r[k]/100})).sort((a,b)=>a.y-b.y);
+  // monotone cubic (PCHIP) interpolation of par rates, to avoid a saw-tooth forward curve
+  const N=pts.length,h=[],d=[],m=new Array(N);
+  for(let i=0;i<N-1;i++){h[i]=pts[i+1].y-pts[i].y;d[i]=(pts[i+1].s-pts[i].s)/h[i]}
+  m[0]=d[0];m[N-1]=d[N-2];
+  for(let i=1;i<N-1;i++){if(d[i-1]*d[i]<=0)m[i]=0;else{const w1=2*h[i]+h[i-1],w2=h[i]+2*h[i-1];m[i]=(w1+w2)/(w1/d[i-1]+w2/d[i])}}
+  const par=y=>{if(y<=pts[0].y)return pts[0].s;if(y>=pts[N-1].y)return pts[N-1].s;let i=0;while(y>pts[i+1].y)i++;const t=(y-pts[i].y)/h[i],t2=t*t,t3=t2*t;return (2*t3-3*t2+1)*pts[i].s+(t3-2*t2+t)*h[i]*m[i]+(-2*t3+3*t2)*pts[i+1].s+(t3-t2)*h[i]*m[i+1]};
+  const maxY=Math.floor(pts[pts.length-1].y),df=[1];let ann=0;
+  for(let n=1;n<=maxY;n++){const S=par(n);df[n]=n===1?1/(1+S):(1-S*ann)/(1+S);ann+=df[n]}
+  return df;
+}
+const FS=[1,2,3,4,5,7,10,15,20],FT=[1,2,3,5,7,10,15,20,30];
+function fwd(df,s,t){if(s+t>=df.length)return NaN;let a=0;for(let i=s+1;i<=s+t;i++)a+=df[i];return (df[s]-df[s+t])/a*100}
+let fview="rt";
+function renderFwd(){
+  if(!rows.length){$("fw").innerHTML="";$("fchart").innerHTML="";return}
+  const dr=bootstrap("rt"),dc=bootstrap("cl"),n=dr.length-1;
+  const ser=[];for(let s=0;s<n;s++)ser.push({t:s+"Y",y:s+.0001,a:fwd(dr,s,1),b:fwd(dc,s,1)});
+  plot($("fchart"),ser.filter(r=>!isNaN(r.a)),["1Y","2Y","5Y","10Y","20Y","30Y"]);
+  let h="<thead><tr><th>Start</th>"+FT.map(t=>`<th>${t}Y</th>`).join("")+"</tr></thead><tbody>";
+  for(const s of FS){h+=`<tr><td>${s}Y</td>`;for(const t of FT){const a=fwd(dr,s,t),b=fwd(dc,s,t);if(isNaN(a)){h+='<td class="na">—</td>';continue}const v=fview==="rt"?a:b,d=Math.round((a-b)*1e3)/10;h+=`<td>${v.toFixed(3)}<small class="${cls(d)}">${(d>0?"+":"")+d.toFixed(1)}</small></td>`}h+="</tr>"}
+  $("fw").innerHTML=h+"</tbody>";
+}
+function draw(){plot($("chart"),rows.map(r=>({t:r.t,y:r.y,a:r.rt,b:r.cl})),["1M","1Y","2Y","5Y","10Y","20Y","40Y"])}
+document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{fview=b.dataset.v;document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderFwd()}));
+const TABK="jpyswap.tab";
+function showTab(t){if(t!=="forward")t="market";for(const k of["market","forward"]){$("tab-"+k).hidden=k!==t;$("t-"+k).setAttribute("aria-selected",k===t)}try{localStorage.setItem(TABK,t)}catch(e){}draw();renderFwd();window.scrollTo(0,0)}
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+new ResizeObserver(draw).observe($("chart"));new ResizeObserver(renderFwd).observe($("fchart"));
 function fillForm(){const s=cur();$("inToday").value=s.today||"";$("inClose").value=s.close||"";$("inData").value=s.csv}
 async function load(){
   $("stat").textContent="Loading…";
@@ -143,7 +200,7 @@ $("apply").addEventListener("click",()=>{
   render();$("msg").textContent=n+" rows applied (saved on this device only).";
 });
 $("reset").addEventListener("click",()=>{try{localStorage.removeItem(KEY)}catch(e){}st=null;fillForm();render();$("msg").textContent="Reverted to published data."});
-render();load();
+let t0;try{t0=localStorage.getItem(TABK)}catch(e){}showTab(t0);render();load();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 }
 </script>
