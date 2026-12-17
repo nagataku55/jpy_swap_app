@@ -140,6 +140,8 @@ nav button{font-size:13px;padding:0 2px}
 <h2>Estimated carry and roll-down (JPY mn)</h2>
 <table><thead><tr><th>Period</th><th>Carry</th><th>Roll</th><th>Total</th></tr></thead><tbody id="crHor"></tbody></table>
 <div id="crBars"></div>
+<h2>Estimated carry and roll-down (bp)</h2>
+<table><thead><tr><th>Period</th><th>Carry</th><th>Roll</th><th>Total</th></tr></thead><tbody id="crHorBp"></tbody></table>
 <p class="note">Uses realtime rates. Indicative only. See Appendix for the calculation.</p>
 </section>
 <section id="tab-appendix" hidden>
@@ -170,7 +172,7 @@ nav button{font-size:13px;padding:0 2px}
 <p>direction = +1 for Pay, −1 for Rec, so a receiver earns positive carry/roll when S<sub>T</sub> is above OIS<sub>h</sub> / above S<sub>T−h</sub>. Trade P&amp;L is the sum over legs. Total C&amp;R = carry + roll-down.</p>
 <p>The bp figures shown for the trade are total P&amp;L ÷ DV01 input (for a fly, the wing DV01).</p>
 <h3>5. Estimated carry and roll-down</h3>
-<p>The same calculation for each holding period. A period is shown as “—” when it is not shorter than every leg tenor.</p>
+<p>The same calculation for each holding period, shown in JPY mn and in bp (P&amp;L ÷ DV01 input, as above). A period is shown as “—” when it is not shorter than every leg tenor.</p>
 <h3>6. Assumptions</h3>
 <ul>
 <li>Curve unchanged over the holding period (no rate moves, no forwards realised).</li>
@@ -345,6 +347,7 @@ function renderCR(){
   // horizons
   const H=Object.keys(HP).map(k=>({k,...crCalc(L,k,A)}));
   $("crHor").innerHTML=H.map(o=>o.ok?`<tr${o.k===cr.hp?' class="sec"':""}><td>${o.k}</td><td class="${pn(o.c)}">${sgnF(o.c,1)}</td><td class="${pn(o.ro)}">${sgnF(o.ro,1)}</td><td class="${pn(o.t)} rt">${sgnF(o.t,1)}</td></tr>`:`<tr><td>${o.k}</td><td colspan="3" class="z">—</td></tr>`).join("");
+  $("crHorBp").innerHTML=H.map(o=>o.ok?`<tr${o.k===cr.hp?' class="sec"':""}><td>${o.k}</td><td class="${pn(o.c)}">${sgnF(bp(o.c),2)}</td><td class="${pn(o.ro)}">${sgnF(bp(o.ro),2)}</td><td class="${pn(o.t)} rt">${sgnF(bp(o.t),2)}</td></tr>`:`<tr><td>${o.k}</td><td colspan="3" class="z">—</td></tr>`).join("");
   const mx=Math.max(1e-9,...H.filter(o=>o.ok).map(o=>Math.abs(o.t)));
   $("crBars").innerHTML=H.filter(o=>o.ok).map(o=>{const w=Math.abs(o.t)/mx*50;return `<div class="bar"><span>${o.k}</span><div class="tr"><i style="left:${o.t>=0?50:50-w}%;width:${w}%;background:var(${o.t>=0?"--pos":"--up"})"></i></div><span class="${pn(o.t)}">${yen(o.t)}</span></div>`}).join("");
 }
