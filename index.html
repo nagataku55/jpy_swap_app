@@ -60,6 +60,10 @@ h2{font:500 13px/1.3 -apple-system,system-ui,sans-serif;color:var(--mut);margin:
 .seg button{flex:1;margin:0;border:0;border-radius:0;min-height:36px;padding:0 8px;font-size:14px;background:none;color:var(--teal)}
 .seg button+button{border-left:1px solid var(--teal)}
 .seg button[aria-selected=true]{background:var(--teal);color:var(--bg);font-weight:600}
+@keyframes inr{from{opacity:.3;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes inl{from{opacity:.3;transform:translateX(-24px)}to{opacity:1;transform:none}}
+.in-r{animation:inr .18s ease-out}.in-l{animation:inl .18s ease-out}
+@media (prefers-reduced-motion:reduce){.in-r,.in-l{animation:none}}
 </style></head><body>
 <main>
 <div class="top"><h1>JPY Swap Rates</h1><button id="reload" class="g" aria-label="Reload latest data">Refresh</button></div>
@@ -190,6 +194,13 @@ function draw(){plot($("chart"),rows.map(r=>({t:r.t,y:r.y,a:r.rt,b:r.cl})),["1M"
 const SUBK="jpyswap.spotview";
 function showSub(v){if(!["outright","curve","fly"].includes(v))v="outright";for(const b of document.querySelectorAll(".seg button")){const on=b.dataset.sub===v;b.setAttribute("aria-selected",on);$("sub-"+b.dataset.sub).hidden=!on}try{localStorage.setItem(SUBK,v)}catch(e){}draw()}
 document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>showSub(b.dataset.sub)));
+// Swipe left / right on the SpotRate page to move between Outright, Curve and Fly
+{const SUBS=["outright","curve","fly"];let x0=null,y0=0,t0=0;const area=$("tab-market");
+area.addEventListener("touchstart",e=>{if(e.touches.length!==1||e.target.closest("details,input,textarea")){x0=null;return}x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
+area.addEventListener("touchend",e=>{if(x0===null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
+  if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(dy)*1.5||Date.now()-t0>800)return;
+  const cur=SUBS.findIndex(v=>!$("sub-"+v).hidden),nx=cur+(dx<0?1:-1);if(nx<0||nx>=SUBS.length)return;
+  showSub(SUBS[nx]);const el=$("sub-"+SUBS[nx]);el.classList.remove("in-l","in-r");void el.offsetWidth;el.classList.add(dx<0?"in-r":"in-l")},{passive:true});}
 const TABK="jpyswap.tab";
 function showTab(t){if(t!=="forward")t="market";for(const k of["market","forward"]){$("tab-"+k).hidden=k!==t;$("t-"+k).setAttribute("aria-selected",k===t)}try{localStorage.setItem(TABK,t)}catch(e){}draw();renderFwd();window.scrollTo(0,0)}
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
