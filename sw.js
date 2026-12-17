@@ -1,5 +1,5 @@
-// 画面・アイコンはキャッシュ優先、data.json と index.html はネット優先（オフライン時はキャッシュ）
-const CACHE = "jpyswap-v1";
+// Static assets: cache-first. data.json and index.html: network-first, cache fallback when offline.
+const CACHE = "jpyswap-v2";
 const ASSETS = ["./", "index.html", "data.json", "manifest.webmanifest",
   "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png"];
 

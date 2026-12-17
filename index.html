@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="ja"><head>
+<html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>円スワップ</title>
+<title>JPY Swap</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="円スワップ">
+<meta name="apple-mobile-web-app-title" content="JPY Swap">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b5d63">
 <link rel="manifest" href="manifest.webmanifest">
@@ -53,21 +53,21 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-vi
 #stat{font-size:12px;color:var(--mut);margin-top:4px}
 </style></head><body>
 <main>
-<div class="top"><h1>円金利スワップ</h1><button id="reload" class="g" aria-label="最新データを読み込む">更新</button></div>
+<div class="top"><h1>JPY Swap Rates</h1><button id="reload" class="g" aria-label="Reload latest data">Refresh</button></div>
 <div class="meta"><span>today <b id="today"></b></span><span>close <b id="close"></b></span><span id="src"></span></div>
 <div class="keys" id="keys"></div>
-<svg id="chart" role="img" aria-label="イールドカーブ"></svg>
+<svg id="chart" role="img" aria-label="Yield curve"></svg>
 <div class="leg"><span><i></i>realtime</span><span><i class="c"></i>close</span></div>
 <table><thead><tr><th>Tenor</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="tb"></tbody></table>
-<p class="note">diff は realtime − close を bp で表示。</p>
+<p class="note">diff = realtime − close, in bp.</p>
 <div id="stat"></div>
 
-<details id="ed"><summary>データを差し替える</summary>
+<details id="ed"><summary>Override data</summary>
 <div class="row"><div><label for="inToday">today</label><input id="inToday" placeholder="2026/12/17"></div>
 <div><label for="inClose">close_date</label><input id="inClose" placeholder="2026/12/16"></div></div>
-<label for="inData">この端末だけで一時的に差し替え: Excel の Tenor〜close 列をそのまま貼り付け（Tenor, realtime, diff, close または Tenor, realtime, close）</label>
+<label for="inData">Paste the Tenor–close columns from Excel (Tenor, realtime, diff, close or Tenor, realtime, close). Applies to this device only.</label>
 <textarea id="inData" spellcheck="false"></textarea>
-<button id="apply">反映する</button><button id="reset" class="g">公開データに戻す</button>
+<button id="apply">Apply</button><button id="reset" class="g">Revert to published data</button>
 <div id="msg"></div>
 </details>
 </main>
@@ -100,7 +100,7 @@ function render(){
   const s=cur();rows=parse(s.csv);
   $("today").textContent=s.today||"—";
   $("close").textContent=s.close||"—";
-  $("src").textContent=s.saved?"端末で差し替え中":"";
+  $("src").textContent=s.saved?"Local override":"";
   $("tb").innerHTML=rows.map(r=>{const d=bp(r);return `<tr class="${/^(1Y|10Y)$/.test(r.t)?"sec":""}"><td>${esc(r.t)}</td><td class="rt">${fmt(r.rt)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${fmt(r.cl)}</td></tr>`}).join("");
   $("keys").innerHTML=["2Y","5Y","10Y"].map(k=>{const r=rows.find(x=>x.t===k);if(!r)return"";const d=bp(r);return `<div><span>${k}</span><strong>${r.rt.toFixed(4)}</strong> <em class="${cls(d)}">${sgn(d)}</em></div>`}).join("");
   draw();
@@ -122,14 +122,14 @@ function draw(){
 new ResizeObserver(draw).observe($("chart"));
 function fillForm(){const s=cur();$("inToday").value=s.today||"";$("inClose").value=s.close||"";$("inData").value=s.csv}
 async function load(){
-  $("stat").textContent="読み込み中…";
+  $("stat").textContent="Loading…";
   try{
     const r=await fetch("data.json",{cache:"no-store"});
     if(!r.ok)throw new Error(r.status);
     pub=await r.json();
-    $("stat").textContent="公開データ: "+(pub.today||"")+" 時点 · "+new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})+" に取得";
+    $("stat").textContent="Published data as of "+(pub.today||"")+" · fetched "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
   }catch(e){
-    try{const c=await caches.match("data.json");if(c){pub=await c.json();$("stat").textContent="オフライン: 前回取得したデータを表示中"}else $("stat").textContent="データを取得できませんでした"}catch(_){$("stat").textContent="データを取得できませんでした"}
+    try{const c=await caches.match("data.json");if(c){pub=await c.json();$("stat").textContent="Offline: showing last fetched data"}else $("stat").textContent="Could not load data"}catch(_){$("stat").textContent="Could not load data"}
   }
   fillForm();render();
 }
@@ -137,12 +137,12 @@ $("reload").addEventListener("click",load);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")load()});
 $("apply").addEventListener("click",()=>{
   const csv=$("inData").value,n=parse(csv).length;
-  if(!n){$("msg").textContent="読み取れる行がありませんでした。Tenor と数値の列を含めて貼り付けてください。";return}
+  if(!n){$("msg").textContent="No valid rows found. Include the Tenor column and the rate columns.";return}
   st={today:$("inToday").value.trim(),close:$("inClose").value.trim(),csv,saved:true};
   try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}
-  render();$("msg").textContent=n+" 行を反映しました（この端末だけに保存）。";
+  render();$("msg").textContent=n+" rows applied (saved on this device only).";
 });
-$("reset").addEventListener("click",()=>{try{localStorage.removeItem(KEY)}catch(e){}st=null;fillForm();render();$("msg").textContent="公開データに戻しました。"});
+$("reset").addEventListener("click",()=>{try{localStorage.removeItem(KEY)}catch(e){}st=null;fillForm();render();$("msg").textContent="Reverted to published data."});
 render();load();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 }

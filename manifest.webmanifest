@@ -1,7 +1,7 @@
 {
-  "name": "円金利スワップ",
-  "short_name": "円スワップ",
-  "lang": "ja",
+  "name": "JPY Swap Rates",
+  "short_name": "JPY Swap",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
