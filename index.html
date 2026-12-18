@@ -373,26 +373,27 @@ new ResizeObserver(draw).observe($("chart"));new ResizeObserver(renderFwd).obser
 function fillForm(){const s=cur();$("inToday").value=s.today||"";$("inClose").value=s.close||"";$("inData").value=s.csv}
 // Data lives in a private repository. It is read with a read-only GitHub token saved on this device only.
 const DATA_URL="https://api.github.com/repos/nagataku55/jpy_swap_data/contents/data.json",TOKK="jpyswap.token",PUBK="jpyswap.pub";
-const getTok=()=>{try{return localStorage.getItem(TOKK)||""}catch(e){return""}};
+const getTok=()=>{try{return (localStorage.getItem(TOKK)||"").replace(/[^\x21-\x7e]/g,"")}catch(e){return""}};
 try{pub=JSON.parse(localStorage.getItem(PUBK))||null}catch(e){}
 async function load(){
   const tok=getTok();$("setup").hidden=!!tok;
   if(!tok){$("stat").textContent="Enter your data access token to load data.";$("ed").open=false;fillForm();render();return}
   $("stat").textContent="Loading…";
   try{
-    const r=await fetch(DATA_URL,{cache:"no-store",headers:{Authorization:"Bearer "+tok,Accept:"application/vnd.github.raw+json","X-GitHub-Api-Version":"2022-11-28"}});
+    const r=await fetch(DATA_URL,{cache:"no-store",headers:{Authorization:"Bearer "+tok,Accept:"application/vnd.github.raw+json"}});
     if(r.status===401||r.status===403||r.status===404){$("setup").hidden=false;$("tokMsg").textContent="The token was rejected ("+r.status+"). Check it or create a new one.";throw new Error(r.status)}
     if(!r.ok)throw new Error(r.status);
     pub=await r.json();try{localStorage.setItem(PUBK,JSON.stringify(pub))}catch(e){}
     $("stat").textContent="Data as of "+(pub.today||"")+" · fetched "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
   }catch(e){
-    $("stat").textContent=pub?"Offline or unavailable: showing last fetched data ("+(pub.today||"")+")":"Could not load data";
+    const why=e&&e.message?" ("+e.message+")":"";
+    $("stat").textContent=pub?"Offline or unavailable: showing last fetched data ("+(pub.today||"")+")"+why:"Could not load data"+why;
   }
   fillForm();render();
 }
 function saveTok(v){try{v?localStorage.setItem(TOKK,v):(localStorage.removeItem(TOKK),localStorage.removeItem(PUBK))}catch(e){}if(!v)pub=null}
-$("tokSave").addEventListener("click",()=>{const v=$("tokIn").value.trim();if(!v)return;saveTok(v);$("tokIn").value="";$("tokMsg").textContent="";load()});
-$("tokSave2").addEventListener("click",()=>{const v=$("tokIn2").value.trim();if(!v)return;saveTok(v);$("tokIn2").value="";$("msg").textContent="Token saved.";load()});
+$("tokSave").addEventListener("click",()=>{const v=$("tokIn").value.replace(/[^\x21-\x7e]/g,"");if(!v)return;saveTok(v);$("tokIn").value="";$("tokMsg").textContent="";load()});
+$("tokSave2").addEventListener("click",()=>{const v=$("tokIn2").value.replace(/[^\x21-\x7e]/g,"");if(!v)return;saveTok(v);$("tokIn2").value="";$("msg").textContent="Token saved.";load()});
 $("tokDel").addEventListener("click",()=>{saveTok("");$("msg").textContent="Token and cached data removed from this device.";load()});
 $("reload").addEventListener("click",load);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")load()});
