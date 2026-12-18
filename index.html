@@ -82,6 +82,13 @@ nav button{font-size:13px;padding:0 2px}
 <main>
 <div class="top"><h1>JPY Swap Rates</h1><button id="reload" class="g" aria-label="Reload latest data">Refresh</button></div>
 <div class="meta"><span>today <b id="today"></b></span><span>close <b id="close"></b></span><span id="src"></span></div>
+<div class="card" id="setup" hidden>
+<div class="k">Data access</div>
+<p class="note">Rate data is kept in a private repository. Paste a read-only GitHub token for it (fine-grained, repository jpy_swap_data, Contents: Read-only). It is stored on this device only.</p>
+<input id="tokIn" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="GitHub token">
+<button id="tokSave">Save token</button>
+<div id="tokMsg" class="note"></div>
+</div>
 <section id="tab-market">
 <div class="seg" role="tablist" aria-label="Spot view" data-page="s"><button role="tab" data-sub="outright" aria-selected="true">Outright</button><button role="tab" data-sub="curve" aria-selected="false">Curve</button><button role="tab" data-sub="fly" aria-selected="false">Fly</button></div>
 <div id="s-outright">
@@ -189,13 +196,7 @@ nav button{font-size:13px;padding:0 2px}
 </div>
 </section>
 <div id="stat"></div>
-<div class="card" id="setup" hidden>
-<div class="k">Data access</div>
-<p class="note">Rate data is kept in a private repository. Paste a read-only GitHub token for it (fine-grained, repository jpy_swap_data, Contents: Read-only). It is stored on this device only.</p>
-<input id="tokIn" type="password" autocomplete="off" placeholder="github_pat_…" aria-label="GitHub token">
-<button id="tokSave">Save token</button>
-<div id="tokMsg" class="note"></div>
-</div>
+
 
 <details id="ed"><summary>Settings &amp; override data</summary>
 <label for="tokIn2">Data access token (stored on this device only)</label>
