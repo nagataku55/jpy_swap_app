@@ -1,5 +1,5 @@
 // Static assets: cache-first. index.html: network-first, cache fallback when offline. Data comes from the private repo (cross-origin, not cached here).
-const CACHE = "jpyswap-v14";
+const CACHE = "jpyswap-v15";
 const ASSETS = ["./", "index.html", "manifest.webmanifest",
   "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png"];
 
