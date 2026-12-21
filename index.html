@@ -77,6 +77,19 @@ select.ten{width:100%;font:500 17px -apple-system,system-ui,sans-serif;min-heigh
 #crBars{margin-top:10px}.bar{display:grid;grid-template-columns:34px 1fr 80px;align-items:center;gap:8px;font-size:14px;margin:6px 0}.bar .tr{position:relative;height:14px}.bar .tr i{position:absolute;top:0;height:14px;border-radius:4px}.bar .tr:before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--rule)}.bar span:last-child{text-align:right}
 nav button{font-size:13px;padding:0 2px}
 .doc{font-size:15px;line-height:1.55}.doc h3{font-size:15px;margin:16px 0 4px}.doc p{margin:6px 0}.doc ul{padding-left:20px;margin:6px 0}.doc li{margin:4px 0}
+tbody tr[data-h]{cursor:pointer}tbody tr[data-h]:active td{background:var(--band)}
+tbody tr[data-h] td:first-child:after{content:" ›";color:var(--mut);font-weight:400}
+#hist{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}
+#hist[hidden]{display:none}
+#hist .sheet{background:var(--bg);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0;padding:14px calc(16px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:.5}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){#hist .sheet{animation:none}}
+#hist .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#hist .hd b{font-size:20px;font-weight:600}#hist .hd span{display:block;font-size:13px;color:var(--mut)}
+#hist .hd button{margin:0;min-height:40px;min-width:40px;padding:0 10px;font-size:15px}
+#hChart{height:240px;touch-action:pan-y}
+.hstat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px;margin-top:10px}.hstat span{display:block;font-size:12px;color:var(--mut)}.hstat b{font-size:17px;font-weight:600}
+#hTip{font-size:13px;color:var(--mut);min-height:20px;margin-top:4px}
 .doc .eq{background:var(--band);border-radius:8px;padding:8px 12px;font-family:ui-monospace,Menlo,monospace;font-size:14px}
 </style></head><body>
 <main>
@@ -96,15 +109,15 @@ nav button{font-size:13px;padding:0 2px}
 <svg id="chart" role="img" aria-label="Yield curve"></svg>
 <div class="leg"><span><i></i>realtime</span><span><i class="c"></i>close</span></div>
 <table><thead><tr><th>Tenor</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="tb"></tbody></table>
-<p class="note">diff = realtime − close, in bp.</p>
+<p class="note">diff = realtime − close, in bp. Tap a row for its history.</p>
 </div>
 <div id="s-curve" hidden>
 <table><thead><tr><th>Curve</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="tcurve"></tbody></table>
-<p class="note">Curve a×b = b − a, in bp.</p>
+<p class="note">Curve a×b = b − a, in bp. Tap a row for its history.</p>
 </div>
 <div id="s-fly" hidden>
 <table><thead><tr><th>Fly</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="tfly"></tbody></table>
-<p class="note">Fly a×b×c = 2b − a − c, in bp.</p>
+<p class="note">Fly a×b×c = 2b − a − c, in bp. Tap a row for its history.</p>
 </div>
 </section>
 <section id="tab-forward" hidden>
@@ -116,15 +129,15 @@ nav button{font-size:13px;padding:0 2px}
 <table><thead><tr><th>Forward</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="fw1"></tbody></table>
 <h2>2Y forwards</h2>
 <table><thead><tr><th>Forward</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="fw2"></tbody></table>
-<p class="note">e.g. 2Y1Y = 1Y swap starting in 2Y. diff = realtime − close, in bp. <span id="fsrc"></span></p>
+<p class="note">e.g. 2Y1Y = 1Y swap starting in 2Y. diff = realtime − close, in bp. Tap a row for its history. <span id="fsrc"></span></p>
 </div>
 <div id="f-curve" hidden>
 <table><thead><tr><th>Curve</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="fcurve"></tbody></table>
-<p class="note">Curve a×b = b − a, in bp.</p>
+<p class="note">Curve a×b = b − a, in bp. Tap a row for its history.</p>
 </div>
 <div id="f-fly" hidden>
 <table><thead><tr><th>Fly</th><th>realtime</th><th>diff (bp)</th><th>close</th></tr></thead><tbody id="ffly"></tbody></table>
-<p class="note">Fly a×b×c = 2b − a − c, in bp.</p>
+<p class="note">Fly a×b×c = 2b − a − c, in bp. Tap a row for its history.</p>
 </div>
 </section>
 <section id="tab-carry" hidden>
@@ -187,6 +200,14 @@ nav button{font-size:13px;padding:0 2px}
 <li>Linear interpolation of par rates; no convexity, no day-count or calendar adjustments.</li>
 <li>Uses realtime rates from SpotRate. Indicative only.</li>
 </ul>
+<h2>History charts</h2>
+<ul>
+<li>Tap a row in SpotRate or ForwardRate to open its history. 20 / 60 / 100 days = the last 20 / 60 / 100 business days.</li>
+<li>Spot history: daily close rates kept in the private data repository. Forward history: forwards recomputed for each day from that day's spot curve with the same QuantLib calculation as ForwardRate.</li>
+<li>When data.json has a newer close or realtime than the history, it is added as the last point (hollow dot = realtime).</li>
+<li>Change = last − first point of the window. Z-score = (latest − average) ÷ standard deviation over the window. Percentile = share of days in the window at or below the latest level.</li>
+<li>Outright items are in %; curves and flies in bp. Changes, standard deviation and range are in bp.</li>
+</ul>
 <h2>Other definitions</h2>
 <ul>
 <li>diff = realtime − close, in bp.</li>
@@ -210,6 +231,14 @@ nav button{font-size:13px;padding:0 2px}
 <div id="msg"></div>
 </details>
 </main>
+<div id="hist" hidden role="dialog" aria-modal="true" aria-labelledby="hTitle"><div class="sheet">
+<div class="hd"><div><b id="hTitle"></b><span id="hSub"></span></div><button id="hClose" class="g" aria-label="Close history">Close</button></div>
+<div class="seg2" id="hWin" style="margin-top:12px"><button data-v="20">20 days</button><button data-v="60">60 days</button><button data-v="100">100 days</button></div>
+<svg id="hChart" role="img" aria-label="History chart"></svg>
+<div id="hTip"></div>
+<div class="hstat" id="hStat"></div>
+<p class="note" id="hNote"></p>
+</div></div>
 <nav role="tablist"><button role="tab" id="t-market" data-tab="market" aria-selected="true">SpotRate</button><button role="tab" id="t-forward" data-tab="forward" aria-selected="false">ForwardRate</button><button role="tab" id="t-carry" data-tab="carry" aria-selected="false">Carry&amp;Roll</button><button role="tab" id="t-appendix" data-tab="appendix" aria-selected="false">Appendix</button></nav>
 <script>
 {
@@ -242,10 +271,10 @@ function render(){
   $("close").textContent=s.close||"—";
   $("src").textContent=s.saved?"Local override":"";
   const R=Object.fromEntries(rows.map(r=>[r.t,r])),spr=(legs,w)=>{if(!legs.every(t=>R[t]))return null;const f=k=>legs.reduce((s,t,i)=>s+w[i]*R[t][k],0)*100;return {rt:f("rt"),cl:f("cl")}};
-  const sprRows=(list,w)=>list.map(legs=>{const v=spr(legs.map(x=>x+"Y"),w);if(!v)return"";const d=Math.round((v.rt-v.cl)*1e3)/1e3;return `<tr><td>${legs.join("×")}</td><td class="rt">${v.rt.toFixed(3)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${v.cl.toFixed(3)}</td></tr>`}).join("");
+  const sprRows=(list,w)=>list.map(legs=>{const v=spr(legs.map(x=>x+"Y"),w);if(!v)return"";const d=Math.round((v.rt-v.cl)*1e3)/1e3;return `<tr data-h="s:${legs.join("×")}"><td>${legs.join("×")}</td><td class="rt">${v.rt.toFixed(3)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${v.cl.toFixed(3)}</td></tr>`}).join("");
   $("tcurve").innerHTML=sprRows([[2,5],[5,10],[10,20]],[-1,1]);
   $("tfly").innerHTML=sprRows([[2,5,10],[5,10,20]],[-1,2,-1]);
-  $("tb").innerHTML=rows.map(r=>{const d=bp(r);return `<tr class="${/^(1Y|10Y)$/.test(r.t)?"sec":""}"><td>${esc(r.t)}</td><td class="rt">${fmt(r.rt)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${fmt(r.cl)}</td></tr>`}).join("");
+  $("tb").innerHTML=rows.map(r=>{const d=bp(r);return `<tr data-h="s:${esc(r.t)}" class="${/^(1Y|10Y)$/.test(r.t)?"sec":""}"><td>${esc(r.t)}</td><td class="rt">${fmt(r.rt)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${fmt(r.cl)}</td></tr>`}).join("");
   $("keys").innerHTML=["2Y","5Y","10Y"].map(k=>{const r=rows.find(x=>x.t===k);if(!r)return"";const d=bp(r);return `<div><span>${k}</span><strong>${r.rt.toFixed(4)}</strong> <em class="${cls(d)}">${sgn(d)}</em></div>`}).join("");
   draw();renderFwd();renderCR();
 }
@@ -293,10 +322,10 @@ function renderFwd(){
   for(const g of FWD){
     const list=g.starts.map(s=>{const t=s+"Y"+g.t+"Y";if(pubF){const r=pubF.get(t);return {t,y:s,a:r?r[1]:NaN,b:r?r[2]:NaN}}return {t,y:s,a:fwd(dr,s,g.t),b:fwd(dc,s,g.t)}}).filter(r=>!isNaN(r.a));
     g.list=list;
-    $(g.id).innerHTML=list.map(r=>{const d=Math.round((r.a-r.b)*1e5)/1e3;return `<tr><td>${r.t}</td><td class="rt">${r.a.toFixed(5)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${r.b.toFixed(5)}</td></tr>`}).join("");
+    $(g.id).innerHTML=list.map(r=>{const d=Math.round((r.a-r.b)*1e5)/1e3;return `<tr data-h="f:${r.t}"><td>${r.t}</td><td class="rt">${r.a.toFixed(5)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${r.b.toFixed(5)}</td></tr>`}).join("");
   }
   const M=Object.fromEntries(FWD.flatMap(g=>g.list).map(r=>[r.t,r]));
-  const rowsOf=(list,w)=>list.map(legs=>{if(!legs.every(t=>M[t]))return"";const f=k=>legs.reduce((s,t,i)=>s+w[i]*M[t][k],0)*100,a=f("a"),b=f("b"),d=Math.round((a-b)*1e3)/1e3;return `<tr><td>${legs.join("×")}</td><td class="rt">${a.toFixed(3)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${b.toFixed(3)}</td></tr>`}).join("");
+  const rowsOf=(list,w)=>list.map(legs=>{if(!legs.every(t=>M[t]))return"";const f=k=>legs.reduce((s,t,i)=>s+w[i]*M[t][k],0)*100,a=f("a"),b=f("b"),d=Math.round((a-b)*1e3)/1e3;return `<tr data-h="f:${legs.join("×")}"><td>${legs.join("×")}</td><td class="rt">${a.toFixed(3)}</td><td class="${cls(d)}">${sgn(d)}</td><td>${b.toFixed(3)}</td></tr>`}).join("");
   $("fcurve").innerHTML=rowsOf(FWD_CURVE,[-1,1]);
   $("ffly").innerHTML=rowsOf(FWD_FLY,[-1,2,-1]);
   plot($("fchart"),FWD[0].list||[],["1Y1Y","3Y1Y","5Y1Y","7Y1Y","9Y1Y","11Y1Y"],true);
@@ -384,6 +413,7 @@ async function load(){
     if(r.status===401||r.status===403||r.status===404){$("setup").hidden=false;$("tokMsg").textContent="The token was rejected ("+r.status+"). Check it or create a new one.";throw new Error(r.status)}
     if(!r.ok)throw new Error(r.status);
     pub=await r.json();try{localStorage.setItem(PUBK,JSON.stringify(pub))}catch(e){}
+    loadHist(tok);
     $("stat").textContent="Data as of "+(pub.today||"")+" · fetched "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
   }catch(e){
     const why=e&&e.message?" ("+e.message+")":"";
@@ -391,7 +421,68 @@ async function load(){
   }
   fillForm();render();
 }
-function saveTok(v){try{v?localStorage.setItem(TOKK,v):(localStorage.removeItem(TOKK),localStorage.removeItem(PUBK))}catch(e){}if(!v)pub=null}
+// ===== History (private repo history/*.csv) =====
+const HIST_URL="https://api.github.com/repos/nagataku55/jpy_swap_data/contents/history/",HISTK="jpyswap.hist",HWK="jpyswap.hwin";
+let hist={};try{hist=JSON.parse(localStorage.getItem(HISTK))||{}}catch(e){}
+function parseCsv(txt){const L=txt.trim().split(/\r?\n/).map(l=>l.split(","));const cols=L[0].slice(1);return {cols,rows:L.slice(1).map(r=>({d:r[0],v:r.slice(1).map(x=>x===""?NaN:+x)})).sort((a,b)=>a.d<b.d?-1:1)}}
+async function loadHist(tok){
+  for(const [k,f] of [["s","spot_history.csv"],["f","forward_history.csv"]]){
+    try{const r=await fetch(HIST_URL+f,{cache:"no-store",headers:{Authorization:"Bearer "+tok,Accept:"application/vnd.github.raw+json"}});if(!r.ok)continue;hist[k]=parseCsv(await r.text())}catch(e){}
+  }
+  try{localStorage.setItem(HISTK,JSON.stringify(hist))}catch(e){}
+  if(!$("hist").hidden)drawHist();
+}
+const isoD=s=>{const m=/^(\d{4})\D(\d{1,2})\D(\d{1,2})/.exec(String(s||""));return m?m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0"):""};
+const mmdd=d=>+d.slice(5,7)+"/"+ +d.slice(8,10);
+// key "s:5Y", "s:2×5", "f:2Y1Y", "f:2Y1Y×5Y1Y". One leg = rate in %, curve / fly = bp.
+function hSeries(key){
+  const src=key[0],legs=key.slice(2).split("×").map(x=>src==="s"&&/^\d+$/.test(x)?x+"Y":x),w=[[1],[-1,1],[-1,2,-1]][legs.length-1],mul=legs.length>1?100:1;
+  const H=hist[src],out=[];
+  if(H){const ix=legs.map(l=>H.cols.indexOf(l));if(ix.every(i=>i>=0))for(const r of H.rows){const v=ix.reduce((s,i,j)=>s+w[j]*r.v[i],0)*mul;if(!isNaN(v))out.push({d:r.d,v})}}
+  // add the latest close and realtime from data.json when they are newer than the history file
+  if(pub){const M=new Map(src==="s"?(pub.rows||[]).map(r=>[String(r[0]).toUpperCase(),r]):(pub.forwards||[]).map(r=>[r[0],r]));
+    if(legs.every(l=>M.has(l))){const val=k=>legs.reduce((s,l,j)=>s+w[j]*M.get(l)[k],0)*mul,last=out.length?out[out.length-1].d:"";
+      const cd=isoD(pub.close_date),td=isoD(pub.today);
+      if(cd&&cd>last)out.push({d:cd,v:val(2)});
+      const l2=out.length?out[out.length-1].d:"";if(td&&td>l2)out.push({d:td,v:val(1),now:true})}}
+  return {pts:out,bp:legs.length>1,name:legs.join(" × ")};
+}
+let hKey=null,hWin=60;try{hWin=+localStorage.getItem(HWK)||60}catch(e){}
+function openHist(key){hKey=key;$("hist").hidden=false;document.body.style.overflow="hidden";drawHist();$("hClose").focus()}
+function closeHist(){$("hist").hidden=true;document.body.style.overflow="";hKey=null}
+function drawHist(){
+  if(!hKey)return;const S=hSeries(hKey),dec=S.bp?2:5,unit=S.bp?"bp":"%";
+  $("hTitle").textContent=S.name;$("hSub").textContent=(hKey[0]==="s"?"SpotRate":"ForwardRate")+(S.bp?" · bp":" · %");
+  for(const b of $("hWin").children)b.setAttribute("aria-pressed",+b.dataset.v===hWin);
+  const P=S.pts.slice(-hWin),svg=$("hChart");$("hTip").textContent="";
+  if(P.length<2){svg.innerHTML="";$("hStat").innerHTML="";$("hNote").textContent=hist[hKey[0]]?"No history for this item.":"History is not available yet. Check the data access token, or merge the history data.";return}
+  const vs=P.map(p=>p.v),n=vs.length,last=vs[n-1],mean=vs.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(vs.reduce((a,b)=>a+(b-mean)**2,0)/(n-1)),hi=Math.max(...vs),lo=Math.min(...vs);
+  const chg=(last-vs[0])*(S.bp?1:100),z=sd>1e-12?(last-mean)/sd:0,pct=vs.filter(v=>v<=last).length/n*100;
+  // chart
+  const W=svg.clientWidth||340,Hh=240,p={l:44,r:10,t:12,b:24},span=(hi-lo)||Math.abs(hi)*.01||1,step=[.001,.002,.005,.01,.02,.05,.1,.2,.5,1,2,5,10,20,50].find(s=>span/s<=5)||100;
+  const y0=Math.floor(lo/step)*step,y1=Math.ceil(hi/step)*step||y0+step,X=i=>p.l+(W-p.l-p.r)*i/(n-1),Y=v=>p.t+(Hh-p.t-p.b)*(1-(v-y0)/((y1-y0)||1));
+  const td=Math.max(0,-Math.floor(Math.log10(step)+1e-9));let g="";
+  for(let v=y0;v<=y1+step*1e-6;v+=step)g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${p.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${(v<0?"−":"")+Math.abs(v).toFixed(Math.min(td,4))}</text>`;
+  const nt=Math.min(5,n);for(let k=0;k<nt;k++){const i=Math.round(k*(n-1)/(nt-1||1));g+=`<text x="${Math.min(Math.max(X(i),p.l+14),W-p.r-14)}" y="${Hh-6}" text-anchor="middle" font-size="11" fill="var(--mut)">${mmdd(P[i].d)}</text>`}
+  g+=`<line x1="${p.l}" x2="${W-p.r}" y1="${Y(mean)}" y2="${Y(mean)}" stroke="var(--mut)" stroke-dasharray="4 3"/>`;
+  g+=`<path d="${P.map((q,i)=>(i?"L":"M")+X(i).toFixed(1)+","+Y(q.v).toFixed(1)).join("")}" fill="none" stroke="var(--teal)" stroke-width="2"/>`;
+  g+=`<circle cx="${X(n-1)}" cy="${Y(last)}" r="4" fill="${P[n-1].now?"var(--bg)":"var(--teal)"}" stroke="var(--teal)" stroke-width="2"/>`;
+  g+=`<g id="hCur" visibility="hidden"><line y1="${p.t}" y2="${Hh-p.b}" stroke="var(--mut)"/><circle r="4" fill="var(--teal)"/></g>`;
+  svg.setAttribute("viewBox",`0 0 ${W} ${Hh}`);svg.innerHTML=g;
+  const tip=e=>{const r=svg.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(n-1,Math.round((x-p.l)/((W-p.l-p.r)/(n-1)))));const c=$("hCur");if(!c)return;c.setAttribute("visibility","visible");c.firstChild.setAttribute("x1",X(i));c.firstChild.setAttribute("x2",X(i));c.lastChild.setAttribute("cx",X(i));c.lastChild.setAttribute("cy",Y(P[i].v));$("hTip").textContent=`${P[i].d}${P[i].now?" (realtime)":""} · ${P[i].v.toFixed(dec)}${unit}`};
+  svg.onpointerdown=svg.onpointermove=tip;
+  // stats
+  const f=v=>(v<0?"−":"")+Math.abs(v).toFixed(dec)+(S.bp?"bp":""),cell=(k,v,c)=>`<div><span>${k}</span><b class="${c||""}">${v}</b></div>`;
+  $("hStat").innerHTML=cell(P[n-1].now?"Latest (realtime)":"Latest",f(last))+cell(`Change (${n-1}d)`,sgnF(chg,S.bp?2:1)+"bp",cls(chg))+cell("Z-score",sgnF(z,2))+cell("High",f(hi))+cell("Low",f(lo))+cell("Average",f(mean))+cell("Std dev",(sd*(S.bp?1:100)).toFixed(2)+"bp")+cell("Percentile",pct.toFixed(0)+"%")+cell("Range",((hi-lo)*(S.bp?1:100)).toFixed(2)+"bp");
+  $("hNote").textContent=`${P[0].d} – ${P[n-1].d}, ${n} business days. Dashed line = average.`+(P[n-1].now?" Hollow dot = realtime.":"")+(n<hWin?` Only ${n} days of history are available.`:"");
+}
+document.addEventListener("click",e=>{const tr=e.target.closest("tr[data-h]");if(tr)openHist(tr.dataset.h)});
+$("hClose").addEventListener("click",closeHist);
+$("hist").addEventListener("click",e=>{if(e.target===$("hist"))closeHist()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("hist").hidden)closeHist()});
+$("hWin").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;hWin=+b.dataset.v;try{localStorage.setItem(HWK,hWin)}catch(e){}drawHist()});
+new ResizeObserver(()=>{if(!$("hist").hidden)drawHist()}).observe($("hChart"));
+function saveTok(v){try{v?localStorage.setItem(TOKK,v):(localStorage.removeItem(TOKK),localStorage.removeItem(PUBK),localStorage.removeItem(HISTK))}catch(e){}if(!v){pub=null;hist={}}}
 $("tokSave").addEventListener("click",()=>{const v=$("tokIn").value.replace(/[^\x21-\x7e]/g,"");if(!v)return;saveTok(v);$("tokIn").value="";$("tokMsg").textContent="";load()});
 $("tokSave2").addEventListener("click",()=>{const v=$("tokIn2").value.replace(/[^\x21-\x7e]/g,"");if(!v)return;saveTok(v);$("tokIn2").value="";$("msg").textContent="Token saved.";load()});
 $("tokDel").addEventListener("click",()=>{saveTok("");$("msg").textContent="Token and cached data removed from this device.";load()});
