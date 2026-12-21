@@ -312,8 +312,10 @@ const FWD=[
 ];
 function fwd(df,s,t){if(s+t>=df.length)return NaN;let a=0;for(let i=s+1;i<=s+t;i++)a+=df[i];return (df[s]-df[s+t])/a*100}
 // Forward Curve / Fly combinations (names must exist in FWD above)
-const FWD_CURVE=[["2Y1Y","5Y1Y"],["5Y1Y","10Y1Y"],["2Y2Y","5Y2Y"],["5Y2Y","10Y2Y"]];
-const FWD_FLY=[["2Y1Y","5Y1Y","10Y1Y"],["2Y2Y","5Y2Y","10Y2Y"]];
+const FWD_CURVE=[["2Y1Y","5Y1Y"],["5Y1Y","10Y1Y"],["2Y2Y","5Y2Y"],["5Y2Y","10Y2Y"],
+  ...Array.from({length:10},(_,i)=>[`${i+1}Y1Y`,`${i+2}Y1Y`])]; // 1Y1Y×2Y1Y … 10Y1Y×11Y1Y
+const FWD_FLY=[["2Y1Y","5Y1Y","10Y1Y"],["2Y2Y","5Y2Y","10Y2Y"],
+  ...Array.from({length:9},(_,i)=>[`${i+1}Y1Y`,`${i+2}Y1Y`,`${i+3}Y1Y`])]; // 1Y1Y×2Y1Y×3Y1Y … 9Y1Y×10Y1Y×11Y1Y
 function renderFwd(){
   // Published data carries forwards computed with QuantLib (jpy-swap-bdh). Only a local paste override falls back to the in-app approximation.
   const pubF=!(st&&st.csv)&&pub&&Array.isArray(pub.forwards)?new Map(pub.forwards.map(r=>[r[0],r])):null;
